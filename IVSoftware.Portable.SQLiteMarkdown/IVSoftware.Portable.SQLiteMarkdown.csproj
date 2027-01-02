@@ -10,7 +10,7 @@
 		<RootNamespace>IVSoftware.Portable.SQLiteMarkdown</RootNamespace>
 		
 		<TargetFramework>netstandard2.0</TargetFramework>
-		<LangVersion>preview</LangVersion>
+		<LangVersion>latest</LangVersion>
 		
 		<BaseVersion>2.0.0</BaseVersion>
 		<VersionPrefix>$(BaseVersion)</VersionPrefix>

@@ -37,7 +37,7 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Common
     {
         [PrimaryKey]
         public override string Id { get; set; } = 
-            Guid.NewGuid().ToString();
+            Guid.NewGuid().WithTestability().ToString();
 
 
         [SelfIndexed]
