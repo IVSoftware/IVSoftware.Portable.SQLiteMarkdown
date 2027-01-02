@@ -1,0 +1,612 @@
+// Handwritten verification view; source provenance is in the adjacent manifest.
+using IVSoftware.Portable.Collections;
+using IVSoftware.Portable.Common.Attributes;
+using IVSoftware.Portable.Common.Exceptions;
+using IVSoftware.Portable.Disposable;
+using IVSoftware.Portable.SQLiteMarkdown.Collections;
+using IVSoftware.Portable.SQLiteMarkdown.Common;
+using IVSoftware.Portable.SQLiteMarkdown.Internal;
+using IVSoftware.Portable.SQLiteMarkdown.MSTest.Models;
+using IVSoftware.Portable.Xml.Linq.XBoundObject;
+using IVSoftware.WinOS.MSTest.Extensions;
+using Newtonsoft.Json;
+using SQLite;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Reflection;
+using IgnoreAttribute = Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute;
+
+namespace IVSoftware.Portable.SQLiteMarkdown.MSTest
+{
+
+public partial class TestClass_TestClass_SQLiteMarkdown
+{
+[TestMethod, DoNotParallelize]
+        public async Task Test_QueryFilterFSMs()
+        {
+            using var te = this.TestableEpoch();
+
+            // MSTest internal consideration. This is about tests that hang.
+            Assert.IsNull(SynchronizationContext.Current);
+
+            string actual, expected;
+            var builder = new List<string>();
+            var extQueryHandle = default(List<PrioritizedAffinityQFModel>);
+            int COUNT;      // Uniform (but not really constant) input for populate methods and the clauses that test them.
+            int? dbCount;   // Readback from db?.Table().Count()
+
+            var oqfc = new ObservableQueryFilterCollection<PrioritizedAffinityQFModel>
+            {
+                ModelTracking = ModelTrackingFlag.ItemQueries
+            };
+            var histo = oqfc.Model.To<EnumHistogrammer<StdModelAttribute>>();
+
+            actual = oqfc.StateReport();
+            actual.ToClipboardExpected();
+            { }
+            expected = @" 
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.Cleared, FilteringState.Ineligible]"
+            ;
+            Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting MDC Defaults.");
+
+
+            await subtestExtQueryNoResult();
+            await subtestExtQueryOneResult();
+            await subtestExtQueryTwoResults();
+
+            await subtestClearAwaiterOnly();
+            await subtestQueryWithResultsClearSequence();
+            await subtestQueryWithFilteredResultsClearSequence();
+
+            #region S U B T E S T S 
+
+            // A query that returns no results should *visually indicate* SearchEntryState
+            // Correct  : QueryCompleteNoResults
+            // Incorrect: Cleared
+            async Task subtestExtQueryNoResult()
+            {
+                COUNT = 0;  // The 'query' has returned no matches.
+                oqfc.LoadCanon(extQueryHandle.PopulateForDemo(COUNT));
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteNoResults, FilteringState.Ineligible]";
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    "Expecting result to match."
+                );
+            }
+
+            async Task subtestExtQueryOneResult()
+            {
+                COUNT = 1;
+                oqfc.LoadCanon(extQueryHandle.PopulateForDemo(COUNT));
+
+                actual = oqfc.ToString(FormattingOMC.ModelWithPreview);
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:1 qmatch:0 pmatch:0 live:0]"">
+  <item text=""312d1c21-0000-0000-0000-000000000000"" model=""[PrioritizedAffinityQFModel]"" preview=""Item01    "" index=""0"" />
+</model>"
+                ;
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    $"Expecting model shows {COUNT} item."
+                );
+
+                actual = histo.ToString();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[model:1 qmatch:0 pmatch:0 live:0]";
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    "Expecting load canon pattern."
+                );
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: False], [Net: 1, CC: 1, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Ineligible]"
+                ;
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    "Expecting DOES NOT FILTER. There is only one item so FilteringState is Ineligible"
+                );
+
+                Assert.AreEqual(COUNT, oqfc.CanonicalCount);
+                Assert.AreEqual(SearchEntryState.QueryCompleteWithResults, oqfc.SearchEntryState);
+                Assert.AreEqual(FilteringState.Ineligible, oqfc.FilteringState);
+                Assert.IsFalse(oqfc.IsFiltering);
+            }
+
+            async Task subtestExtQueryTwoResults()
+            {
+                void localMDC_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+                {
+                    builder.Add(e.PropertyName ?? "null");
+                }
+                using var local = this.WithOnDispose(
+                    onInit: (sender, e) =>
+                    {
+                        oqfc.PropertyChanged += localMDC_PropertyChanged;
+                    },
+                    onDispose: (sender, e) =>
+                    {
+                        oqfc.PropertyChanged -= localMDC_PropertyChanged;
+                    });
+
+                COUNT = 2;
+                builder.Clear();
+
+                oqfc.InputText = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+                // The point of this is that there should *not* be any need to settle!
+                // We're giving a window for Running to go true - which it *should not* do!
+                // In other words, we're testing for the absence of something.
+                await Task.Delay(250);
+
+                actual = string.Join(Environment.NewLine, builder);
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+SearchEntryState
+InputText"
+                ;
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    "Expecting *no* changes to Running."
+                );
+
+                Assert.AreEqual(SearchEntryState.QueryEN, oqfc.SearchEntryState, "Expecting mdc perceives a valid query.");
+
+
+                dbCount = oqfc.FilterQueryDatabase?.Table<PrioritizedAffinityQFModel>().Count();
+                Assert.AreEqual(
+                    1, 
+                    dbCount,
+                    $"Expecting carry forward from prev test.");
+
+                // SIMULATE - Now perform the external QUERY.
+                oqfc.LoadCanon(extQueryHandle.PopulateForDemo(COUNT));
+
+                actual = string.Join(
+                    Environment.NewLine,
+                    oqfc.FilterQueryDatabase
+                    !.Table<PrioritizedAffinityQFModel>()
+                     .Select(_ => $"{_.Id} {_.Description} {_.FilterTerm}")); 
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+312d1c21-0000-0000-0000-000000000001 Item01 item01
+312d1c21-0000-0000-0000-000000000002 Item02 item02"
+                ;
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    "Expecting TWO items + Item1 holds the second ID of the epoch not the first.."
+                );
+
+                dbCount = oqfc.FilterQueryDatabase?.Table<PrioritizedAffinityQFModel>().Count();
+                Assert.AreEqual(
+                    2,
+                    dbCount,
+                    $"Expecting db tracking of Clear. " +
+                    $"∴ Contents entirely replaced by 2 items (not 3)."
+                );
+
+
+                actual = oqfc.ToString(FormattingOMC.ModelWithPreview);
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:2 qmatch:0 pmatch:0 live:0]"">
+  <item text=""312d1c21-0000-0000-0000-000000000001"" model=""[PrioritizedAffinityQFModel]"" preview=""Item01    "" index=""0"" />
+  <item text=""312d1c21-0000-0000-0000-000000000002"" model=""[PrioritizedAffinityQFModel]"" preview=""Item02    "" index=""1"" />
+</model>"
+                ;
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    $"Expecting model shows {COUNT} item."
+                );
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 62, IsFiltering: True], [Net: 2, CC: 2, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(
+                    expected.NormalizeResult(), 
+                    actual.NormalizeResult(), 
+                    "PMC is 0 and THIS IS CORRECT because Filtering state is armed not active.");
+
+                // ROUTING - We should be projecting the full dataset.
+                switch (oqfc.RouteKey)
+                {
+                    case StdRouteKey.CanonicalRoute:
+                        break;
+                    case StdRouteKey.QMatch:
+                    case StdRouteKey.PMatch:
+                    case StdRouteKey.AND:
+                    default:
+                        Assert.Fail(
+                            "Expecting FILTERED SUBSET."
+                        );
+                        break;
+                }
+
+                // 260521 ADDED
+                // - This is the FIRST filter attempt.
+                // ∴ Sanity check to ensure DB is set up and tracking.
+                Assert.IsTrue(oqfc.ModelTracking.HasFlag(ModelTrackingFlag.ItemQueries));
+
+                // SIMULATE - Now filter to one match.
+                oqfc.InputText = "Item01";
+                await oqfc;
+
+                actual = oqfc.ToString(FormattingOMC.ModelWithPreview);
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:2 qmatch:1 pmatch:0 live:0]"">
+  <item text=""312d1c21-0000-0000-0000-000000000001"" model=""[PrioritizedAffinityQFModel]"" preview=""Item01    "" index=""0"" qmatch=""True"" />
+  <item text=""312d1c21-0000-0000-0000-000000000002"" model=""[PrioritizedAffinityQFModel]"" preview=""Item02    "" index=""1"" />
+</model>"
+                ;
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    $"Expecting model shows {COUNT} item."
+                );
+
+                // ROUTING - We should be projecting the filtered dataset.
+                switch (oqfc.RouteKey)
+                {
+                    case StdRouteKey.CanonicalRoute:
+                    case StdRouteKey.PMatch:
+                    case StdRouteKey.AND:
+                    default:
+                        Assert.Fail(
+                            "Expecting FILTERED SUBSET."
+                        );
+                        break;
+                    case StdRouteKey.QMatch:
+                        break;
+                }
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 6, IsFiltering: True], [Net: 1, CC: 2, PMC: 1], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Active]"
+                ;
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(), 
+                    actual.NormalizeResult(),
+                    "Routed to one filtered item");
+
+                // This will clear the IME ONLY.
+                // IsFiltering=TRUE. Don't dip below SearchEntryState.QueryCompleteWithResults.
+                oqfc.Clear(false);
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: True], [Net: 2, CC: 2, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+                ;
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(), 
+                    actual.NormalizeResult(),
+                    "Expecting IME CLEAR ONLY ∴ FilteringState.Active -> FilteringState.Armed");
+
+                // ROUTING - We should be projecting the full dataset.
+                switch (oqfc.RouteKey)
+                {
+                    case StdRouteKey.CanonicalRoute:
+                        break;
+                    case StdRouteKey.QMatch:
+                    case StdRouteKey.PMatch:
+                    case StdRouteKey.AND:
+                    default:
+                        Assert.Fail(
+                            "Expecting FILTERED SUBSET."
+                        );
+                        break;
+                }
+
+                // This will exit filter mode leaving list intact.
+                oqfc.Clear(false);
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: False], [Net: 2, CC: 2, PMC: 0], [QueryAndFilter: SearchEntryState.QueryEmpty, FilteringState.Ineligible]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+                Assert.IsTrue(oqfc.CanonicalCount == 2);
+
+                // This is (organically, i.e. still 'false') the terminal state and will clear the projection.
+                oqfc.Clear(false);
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.Cleared, FilteringState.Ineligible]"
+                ;
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    "Expecting Clear has decomposed all the way to TERMINAL CLEAR.");
+            }
+            async Task subtestClearAwaiterOnly()
+            {
+                oqfc.Clear(all: true);
+                await oqfc;
+                oqfc.Clear(all: true);
+                await oqfc;
+            };
+            async Task subtestQueryWithResultsClearSequence()
+            {
+                oqfc.Clear(all: true);
+                oqfc.InputText = "valid query";
+
+                Assert.AreEqual(SearchEntryState.QueryEN, oqfc.SearchEntryState, "Expecting initial state.");
+                Assert.AreEqual(FilteringState.Ineligible, oqfc.FilteringState, "Expecting initial state.");
+
+                // Query occurs.
+                oqfc.LoadCanon(extQueryHandle.PopulateForDemo(2));
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 11, IsFiltering: True], [Net: 2, CC: 2, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(
+                    expected.NormalizeResult(), 
+                    actual.NormalizeResult(), 
+                    "Expecting PMC is empty until some filtering activity takes place..");
+
+                Assert.AreEqual(SearchEntryState.QueryCompleteWithResults, oqfc.SearchEntryState, "Expecting initial state.");
+                Assert.AreEqual(FilteringState.Armed, oqfc.FilteringState, "Expecting initial state.");
+
+                // #1 [X]
+                // User clears the input text, but *not* the recordset.
+                // FilteringState remains Armed because the transition is from non-empty input text to empty.
+                // [Careful]
+                // This was set to Clear() before from testing 1.x and that doesn't work for this anymore.
+                oqfc.Clear(all: false);
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: True], [Net: 2, CC: 2, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+
+                // #2 [X]
+                // User returns to Query without emptying the list.
+                // [Careful]
+                // This was set to Clear() before from testing 1.x and that doesn't work for this anymore.
+                oqfc.Clear(all: false);
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: False], [Net: 2, CC: 2, PMC: 0], [QueryAndFilter: SearchEntryState.QueryEmpty, FilteringState.Ineligible]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+
+                Assert.AreEqual(SearchEntryState.QueryEmpty, oqfc.SearchEntryState, "Expecting initial state.");
+                Assert.AreEqual(FilteringState.Ineligible, oqfc.FilteringState, "Expecting initial state.");
+
+                // #3 [X]
+                // The MCD through discovery can clear its own state.
+                // Even without knowledge of the list contents, these combined states are the signal:
+                // - FilteringState.Ineligible | SearchEntryState.QueryCompleteWithResults
+                // THIS IS THE ACTION THAT WAS FAILING IN PRODUCTION and REPLICATED before fixing.
+                // [Careful]
+                // This was set to Clear() before from testing 1.x and that doesn't work for this anymore.
+                oqfc.Clear(all: false);
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.Cleared, FilteringState.Ineligible]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+            }
+            async Task subtestQueryWithFilteredResultsClearSequence()
+            {
+                oqfc.Clear(all: true);
+                await oqfc;
+                oqfc.InputText = "valid query";
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 11, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.QueryEN, FilteringState.Ineligible]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+
+                // Query occurs.
+                oqfc.LoadCanon(extQueryHandle.PopulateForDemo(2));
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 11, IsFiltering: True], [Net: 2, CC: 2, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+
+                // Filtering occurs
+                oqfc.InputText = "item 2";
+                await oqfc;
+
+                actual = oqfc.Model.ToString();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:2 qmatch:1 pmatch:0 live:0]"">
+  <item text=""312d1c21-0000-0000-0000-000000000008"" model=""[PrioritizedAffinityQFModel]"" index=""0"" />
+  <item text=""312d1c21-0000-0000-0000-000000000009"" model=""[PrioritizedAffinityQFModel]"" index=""1"" qmatch=""True"" />
+</model>"
+                ;
+
+                Assert.AreEqual(
+                    expected.NormalizeResult(),
+                    actual.NormalizeResult(),
+                    "Expecting result to match."
+                );
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 6, IsFiltering: True], [Net: 1, CC: 2, PMC: 1], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Active]"
+                ;
+
+                // #1 [X]
+                // User clears the input text.
+                // In this case FilteringState should remain Armed.
+                // because the transition is from non-empty input text to empty.
+                // [Careful]
+                // This was set to Clear() before from testing 1.x and that doesn't work for this anymore.
+                oqfc.Clear(all: false);
+                Assert.AreEqual(SearchEntryState.QueryCompleteWithResults, oqfc.SearchEntryState, "Expecting initial state.");
+                Assert.AreEqual(FilteringState.Armed, oqfc.FilteringState, "Expecting initial state.");
+
+                // #2 [X]
+                // User returns to Query without emptying the list.
+                // [Careful]
+                // This was set to Clear() before from testing 1.x and that doesn't work for this anymore.
+                oqfc.Clear(all: false);
+                Assert.AreEqual(
+                    SearchEntryState.QueryEmpty, // TOUCHED this limit on 260304 - QueryEmpty is the correct value
+                    oqfc.SearchEntryState, "Expecting initial state.");
+
+                Assert.AreEqual(
+                    FilteringState.Ineligible,
+                    oqfc.FilteringState, "Expecting initial state.");
+
+                // #3 [X]
+                // The MCD can clear its own state heuristically, rather than epistemically.
+                // Even without knowledge of the list contents, these combined states are the signal:
+                // - FilteringState.Ineligible | SearchEntryState.QueryCompleteWithResults
+                // THIS IS THE ACTION THAT WAS FAILING IN PRODUCTION and REPLICATED before fixing.
+                // [Careful]
+                // This was set to Clear() before from testing 1.x and that doesn't work for this anymore.
+                oqfc.Clear(all: false);
+                Assert.AreEqual(SearchEntryState.Cleared, oqfc.SearchEntryState, "Expecting initial state.");
+                Assert.AreEqual(FilteringState.Ineligible, oqfc.FilteringState, "Expecting initial state.");
+            }
+            #endregion S U B T E S T S
+        }
+[TestMethod]
+        public async Task Test_Detect_QueryENB_or_QueryEN_when_IsFiltering()
+        {
+            string actual, expected;
+
+            await subtest_OQFC();
+            await subtest_OQFS();
+
+            #region S U B T E S T S
+            async Task subtest_OQFS()
+            {
+                ObservableQueryFilterSource<SelectableQFModel> oqfs = new()
+                {
+                    QueryFilterConfig = QueryFilterConfig.Filter
+                };
+
+                actual = oqfs.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+
+                oqfs.InputText = "a";
+                await oqfs; // YBYA you need this in filter mode.
+
+                actual = oqfs.StateReport();
+                expected = @" 
+[IME Len: 1, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "STILL ARMED due to NO ITEMS IN PROJECTION");
+
+                // Reset to empty IME. Do not violate minimum SES.
+                oqfs.Clear();
+
+                actual = oqfs.StateReport();
+                actual.ToClipboardExpected();
+                { }
+
+                expected = @" 
+[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+            }
+            async Task subtest_OQFC()
+            {
+                ObservableQueryFilterCollection<SelectableQFModel> oqfc = new()
+                {
+                    QueryFilterConfig = QueryFilterConfig.Filter
+                };
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+                expected = @" 
+[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+
+                oqfc.InputText = "a";
+                await oqfc; // YBYA you need this in filter mode.
+
+                actual = oqfc.StateReport();
+                expected = @" 
+[IME Len: 1, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "STILL ARMED due to NO ITEMS IN PROJECTION");
+
+                // Reset to empty IME. Do not violate minimum SES.
+                oqfc.Clear();
+
+                actual = oqfc.StateReport();
+                actual.ToClipboardExpected();
+                { }
+
+                expected = @" 
+[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+                ;
+                Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
+            }
+            #endregion S U B T E S T S
+        }
+}
+}

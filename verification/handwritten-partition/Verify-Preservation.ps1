@@ -3,7 +3,6 @@
 param()
 $ErrorActionPreference = 'Stop'
 $sqlRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$xmlRoot = [IO.Path]::GetFullPath((Join-Path $sqlRoot '../../Xml.Linq/IVSoftware.Portable.Xml.Linq.Collections'))
 $original = Join-Path $sqlRoot 'IVSoftware.Portable.SQLiteMarkdown.MSTest'
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'method-manifest.json') -Raw | ConvertFrom-Json
 $sdk = Get-ChildItem -LiteralPath (Join-Path $env:ProgramFiles 'dotnet/sdk') -Directory |
@@ -20,7 +19,7 @@ foreach ($group in ($manifest | Group-Object Source)) {
     }
 }
 $copies = @(Get-ChildItem -LiteralPath (Join-Path $sqlRoot 'IVSoftware.Portable.SQLiteMarkdown.Core.Handwritten.Tests') -Filter '*.Core.cs')
-$copies += Get-Item -LiteralPath (Join-Path $xmlRoot 'SQLiteMarkdown.ModelIntegration.Handwritten.Tests/Test_Detect_QueryENB.Handwritten.cs')
+$copies += Get-Item -LiteralPath (Join-Path $sqlRoot 'SQLiteMarkdown.V2.RC.ModelIntegration.Tests/Test_Detect_QueryENB.Handwritten.cs')
 foreach ($file in $copies) {
     $tree = [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText($file.FullName))
     foreach ($method in ($tree.GetRoot().DescendantNodes() | Where-Object {

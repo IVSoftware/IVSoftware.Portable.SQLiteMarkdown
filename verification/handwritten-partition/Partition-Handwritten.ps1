@@ -3,10 +3,9 @@
 param()
 $ErrorActionPreference = 'Stop'
 $sqlRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$xmlRoot = [IO.Path]::GetFullPath((Join-Path $sqlRoot '../../Xml.Linq/IVSoftware.Portable.Xml.Linq.Collections'))
 $original = Join-Path $sqlRoot 'IVSoftware.Portable.SQLiteMarkdown.MSTest'
 $core = Join-Path $sqlRoot 'IVSoftware.Portable.SQLiteMarkdown.Core.Handwritten.Tests'
-$modeled = Join-Path $xmlRoot 'SQLiteMarkdown.ModelIntegration.Handwritten.Tests'
+$modeled = Join-Path $sqlRoot 'SQLiteMarkdown.V2.RC.ModelIntegration.Tests'
 $shared = Join-Path $PSScriptRoot 'Shared'
 $sdkRoot = Join-Path $env:ProgramFiles 'dotnet/sdk'
 $sdk = Get-ChildItem -LiteralPath $sdkRoot -Directory | Where-Object Name -Like '9.*' | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
@@ -52,7 +51,7 @@ foreach ($file in @('TestClass_PublicContract.cs', 'TestClass_SQLiteMarkdown.cs'
             $modelMethods += $body
             $destination = 'Preserved integration reference; migration pending'
             if ($name -eq 'Test_Detect_QueryENB_or_QueryEN_when_IsFiltering') {
-                $destination = 'XML handwritten integration; executable unchanged'
+                $destination = 'SQLiteMarkdown.V2.RC.ModelIntegration.Tests'
                 Write-Source (Join-Path $modeled 'Test_Detect_QueryENB.Handwritten.cs') (Wrap (Header $text) $class.Identifier.ValueText $body $false)
             }
         }

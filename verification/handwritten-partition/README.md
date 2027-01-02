@@ -1,4 +1,12 @@
-# Handwritten verification separation — first executable increment
+# Handwritten verification separation
+
+The [V2 RC model integration project](../../SQLiteMarkdown.V2.RC.ModelIntegration.Tests/README.md)
+now lives in SQLiteMarkdown. Its executable method and two reference files moved
+together from XML Collections. The original partition manifest and results below
+describe the earlier checkpoint. The test suite for the XML Collections library
+has its own acceptance criteria.
+
+## First executable increment
 
 This workspace separates SQLite behavior from modeled-collection integration without
 rewriting the original handwritten methods or their expected snapshots. It is a
