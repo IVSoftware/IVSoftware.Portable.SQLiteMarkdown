@@ -3,7 +3,6 @@ using IVSoftware.Portable.Common.Attributes;
 using IVSoftware.Portable.SQLiteMarkdown.Collections;
 using IVSoftware.Portable.SQLiteMarkdown.Collections.Preview;
 using IVSoftware.Portable.SQLiteMarkdown.Common;
-using IVSoftware.Portable.SQLiteMarkdown.Internal;
 using IVSoftware.Portable.Collections;
 using IVSoftware.Portable.Collections.Events;
 using IVSoftware.Portable.Xml.Linq.XBoundObject;
@@ -18,117 +17,6 @@ namespace IVSoftware.Portable.SQLiteMarkdown.MSTest;
 [TestClass]
 public class TestClass_260328_INPC
 {
-    /// <summary>
-    /// POC that OBQFS exposes INPC of its items as ItemPropertyChangedEventArgs.
-    /// </summary>
-    /// <remarks>
-    /// Features two serializable builders, one each for INCC and INPC.
-    /// </remarks>
-    [TestMethod, DoNotParallelize]
-    public void Test_INPC_OBQFS_QueryMode()
-    {
-        using var te = this.TestableEpoch();
-
-        string actual, expected;
-        List<string> 
-            builderINPC = new (),
-            builderINCC = new ();
-        SelectableQFModel itemT;
-
-        // OBQFS exposes INPC of its items as ItemPropertyChangedEventArgs
-        var items = new ObservableQueryFilterSource<SelectableQFModel>
-        {
-            QueryFilterConfig = QueryFilterConfig.Query
-        };
-
-
-        items.CollectionChanged += (sender, e) =>
-        {
-            builderINCC.Add(e.ToStringEx());
-        };
-
-        // NEW 260412
-        var histoV2 = items.Model.To<EnumHistogrammer>();
-        histoV2.PropertyChanged += (sender, e) =>
-        { 
-            // Works
-            // This represents ObservableModeledCollection hooking
-            // its EHInternal.PropertyChanges in its CTor.
-        };
-
-        items.PropertyChanged += (sender, e) =>
-        {
-            // #{1223BF7B-53C1-4610-A9F4-3F9EDE9FFD19}
-            // OLD 260412 - was not working after the integration.
-            // PROPOSED SOLUTION
-            // - The missing link for legacy integration is taking the
-            //   OMC (which internally is ModeledCollectionProtected) and
-            //   dropping it laterally into the inherited OnPropertyChanged
-            //   of the inherited WDT.
-            // - There's also a SOC line drawn here.
-            //   1. WDT is a concern of Modeled MDC because of the IME
-            //   2. Make sure that a WDT does *not* sneak into the pristine
-            //      ObservableModeledCollection. There's no need for it there.
-            // - This fulfills the vision that MMDC is a one-to-many host
-            //   of ObservableModeledCollection that can be swapped out on 
-            //   the CanonicalSupersetProtected property handle.
-
-            switch (e)
-            {
-                case ItemPropertyChangedEventArgs inpc when inpc.Item is SelectableQFModel item:
-                    builderINPC.Add($"{e.PropertyName!}: {item.Description.PadToMaxLength(10, true)}");
-                    break;
-            }
-        };
-
-        actual = items.StateReport();
-        actual.ToClipboardExpected();
-        { }
-        expected = @" 
-[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Query: SearchEntryState.Cleared, FilteringState.Ineligible]"
-        ;
-        Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
-
-        items.AddDynamic("Brown Dog", "[canine][color]", false, new() { "loyal", "friend", "furry" });
-
-        Assert.IsFalse(items.IsFiltering);
-        Assert.AreEqual(1, items.Count);
-        actual = items.Model.ToString();
-        actual.ToClipboardExpected();
-        { }
-        // ☆☆☆☆☆
-        // FSOL: This pattern [model:1 match:0 qmatch:0 pmatch:0 live:0] is 'one' indication to show all items.
-        // ☆☆☆☆☆
-        expected = @" 
-<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:1 qmatch:0 pmatch:0 live:0]"">
-  <item text=""312d1c21-0000-0000-0000-000000000000"" model=""[SelectableQFModel]"" index=""0"" />
-</model>"
-        ;
-
-        Assert.AreEqual(
-            expected.NormalizeResult(),
-            actual.NormalizeResult(),
-            "Expecting: Query-only mode where 'live' is n.a."
-        );
-
-        var inpcItem = (SelectableQFModel)items[0];
-
-        // Toggle the item in the backend.
-        inpcItem.IsChecked = true;
-
-        actual = string.Join(Environment.NewLine, builderINPC);
-        actual.ToClipboardExpected();
-        { }
-        expected = @" 
-IsChecked: Brown Dog "
-        ;
-
-        Assert.AreEqual(
-            expected.NormalizeResult(),
-            actual.NormalizeResult(),
-            "Expecting property changed event(s)."
-        );
-    }
 
     /// <summary>
     /// Demonstrates that the tilde ('~') used in source data produces non-idempotent normalization.

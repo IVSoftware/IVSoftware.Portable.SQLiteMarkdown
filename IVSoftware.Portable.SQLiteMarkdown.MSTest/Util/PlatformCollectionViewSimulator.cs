@@ -3,7 +3,6 @@ using IVSoftware.Portable.Collections.Preview;
 using IVSoftware.Portable.StateMachine;
 using System.Collections;
 using System.Collections.Specialized;
-using IVSoftware.Portable.SQLiteMarkdown.Internal;
 namespace IVSoftware.Portable.SQLiteMarkdown.MSTest.Util
 {
     enum SimAuthority

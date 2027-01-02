@@ -10,9 +10,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IVSoftware.Portable.SQLiteM
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IVSoftware.Portable.SQLiteMarkdown.MSTest.V1", "IVSoftware.Portable.SQLiteMarkdown.MSTest.V1\IVSoftware.Portable.SQLiteMarkdown.MSTest.V1.csproj", "{848C0330-86D9-43CF-9F79-9E4FCE89809F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IVSoftware.Portable.Xml.Linq.Collections", "..\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.Portable.Xml.Linq.Collections.csproj", "{7E6C1EF3-C30A-2264-4A0C-BCB02512F0EC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IVSoftware.Portable.Xml.Linq.Collections", "..\..\Xml.Linq\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.Portable.Xml.Linq.Collections.csproj", "{7E6C1EF3-C30A-2264-4A0C-BCB02512F0EC}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IVSoftware.MSTest.Extensions", "..\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.MSTest.Extensions\IVSoftware.MSTest.Extensions.csproj", "{A71806B4-EA89-2594-7FF7-0BDBFC05FEF6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IVSoftware.MSTest.Extensions", "..\..\Xml.Linq\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.MSTest.Extensions\IVSoftware.MSTest.Extensions.csproj", "{A71806B4-EA89-2594-7FF7-0BDBFC05FEF6}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IVSoftware.Portable.SQLiteMarkdown.Nemesis.Tests", "IVSoftware.Portable.SQLiteMarkdown.Nemesis.Tests\IVSoftware.Portable.SQLiteMarkdown.Nemesis.Tests.csproj", "{0F9610D7-8E36-4F6E-A43C-6E9D3E866C10}"
 EndProject

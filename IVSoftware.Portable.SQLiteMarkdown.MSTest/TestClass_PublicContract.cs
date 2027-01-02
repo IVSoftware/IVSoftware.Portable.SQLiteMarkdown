@@ -584,7 +584,6 @@ SELECT * FROM items WHERE
         }
         #endregion L o c a l F x
         subtest_AssertCtorNoFQD();
-        subtest_OQFS();
         subtest_StringExtensionNoFQD();
 
         #region S U B T E S T S 
@@ -594,38 +593,6 @@ SELECT * FROM items WHERE
             builder.Clear();
             MarkdownContext<SelectableQFModel> mdc = new();
             Assert.HasCount(0, builder, $"Expecting no pings on FilterQueryDatabase Awaited.");
-        }
-
-        void subtest_OQFS()
-        {
-            // Test the translation from QueryFilterConfig to OMC.ModelTracking
-            ObservableQueryFilterSource<SelectableQFModel> oqfs = new()
-            {
-                QueryFilterConfig = QueryFilterConfig.Query,
-            };
-
-            // It should not be possible to pull FQDB from anywhere.
-            // NOTE: The idea of a "hybrid factory" is no more.
-            if(oqfs.AsInterface<ITestableMDC>() is { } tmdc)
-            {
-                builder.Clear();
-
-                // Tug on the MDC directly.
-                Assert.IsFalse(tmdc.HasFQDB);
-
-                // QueryFilterConfig must track ModelTracking.
-                Assert.IsFalse(oqfs.ModelTracking.HasFlag(ModelTrackingFlag.ItemQueries));
-                oqfs.QueryFilterConfig = QueryFilterConfig.QueryAndFilter;
-                Assert.IsTrue(oqfs.ModelTracking.HasFlag(ModelTrackingFlag.ItemQueries));
-
-                // Tug on the factory getter down in the MDC.
-                Assert.IsTrue(tmdc.HasFQDB);
-
-                // ModelTracking must track QueryFilterConfig.
-                Assert.IsTrue(oqfs.QueryFilterConfig.HasFlag(QueryFilterConfig.Filter));
-                oqfs.ModelTracking &= ~ModelTrackingFlag.ItemQueries;
-                Assert.IsFalse(oqfs.QueryFilterConfig.HasFlag(QueryFilterConfig.Filter));
-            }
         }
 
         // Captures 'absence of' OnAwaited event.

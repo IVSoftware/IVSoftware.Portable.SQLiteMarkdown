@@ -8,11 +8,11 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Common
     [Policy(typeof(AffinityException))]
     public enum AffinityPolicy
     {
-        [Description("Materialized Path Policy violation: Path must end with Id.")]
+        [System.ComponentModel.Description("Materialized Path Policy violation: Path must end with Id.")]
         [PolicyEnforcement(ThrowOrAdvise.ThrowHard)]
         MaterializedPathMustEndWithId,
 
-        [Description("Identity invariant violation: Id must be a valid Guid.")]
+        [System.ComponentModel.Description("Identity invariant violation: Id must be a valid Guid.")]
         [PolicyEnforcement(ThrowOrAdvise.ThrowHard)]
         IdMustBeGuid,
     }

@@ -68,3 +68,8 @@ public static string StateReport(this IModeledCollection @this, bool includeRK =
             #endregion L o c a l F x
         }
 }
+
+internal interface ITestDatabase
+{
+    SQLite.SQLiteConnection FilterQueryDatabase { get; }
+}

@@ -76,3 +76,6 @@ Suggested local checkpoint messages, when the developer chooses to commit:
 
 - SQLite: `Separate executable handwritten SQLite verification and record migration gaps`
 - XML: `Preserve handwritten filter-state coverage and verify query mirror ownership`
+
+
+See the [December 23 filter-only compatibility handoff](FILTER-ONLY-HANDOFF.md) for the open contract decision and next verification steps.

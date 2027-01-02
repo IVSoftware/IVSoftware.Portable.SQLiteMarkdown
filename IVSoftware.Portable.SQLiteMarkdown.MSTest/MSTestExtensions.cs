@@ -7,7 +7,6 @@ using SQLite;
 using System.CodeDom;
 using System.Collections;
 using IVSoftware.Portable.Collections;
-using IVSoftware.Portable.SQLiteMarkdown.Obsolete;
 
 namespace IVSoftware.Portable.SQLiteMarkdown.MSTest
 {

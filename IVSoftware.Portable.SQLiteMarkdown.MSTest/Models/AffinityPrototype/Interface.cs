@@ -19,6 +19,13 @@ namespace IVSoftware.Portable.SQLiteMarkdown
     }
 
 
+    internal interface IChainOfCustody
+    {
+        DateTimeOffset Created { get; }
+        Task<DateTimeOffset> CommitLocalEdit(string identity);
+        Task<ChainOfCustodyToken> CommitRemoteReceipt(string identity, DateTimeOffset remoteTimeStamp);
+    }
+
     internal enum AffinityRole
     {
         Prev,

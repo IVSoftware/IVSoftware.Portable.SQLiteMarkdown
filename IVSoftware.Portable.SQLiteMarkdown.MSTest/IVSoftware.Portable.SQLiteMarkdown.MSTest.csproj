@@ -32,7 +32,7 @@
 		<PackageReference Include="IVSoftware.WinOS.MSTest.Extensions" Version="*-*" />
 		<PackageReference Include="MSTest" Version="4.2.1" />
 		<PackageReference Include="sqlite-net-pcl" Version="*" />
-		<PackageReference Include="Newtonsoft.Json" Version="*" />
+		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 	</ItemGroup>
 
 
@@ -62,8 +62,17 @@
     <Folder Include="Feedback\" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.MSTest.Extensions\IVSoftware.MSTest.Extensions.csproj" />
-    <ProjectReference Include="..\..\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.Portable.Xml.Linq.Collections.csproj" />
+    <ProjectReference Include="..\..\..\Xml.Linq\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.MSTest.Extensions\IVSoftware.MSTest.Extensions.csproj" />
+    <ProjectReference Include="..\..\..\Xml.Linq\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.Portable.Xml.Linq.Collections\IVSoftware.Portable.Xml.Linq.Collections.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../verification/handwritten-partition/Shared/StateReport.TestHost.cs" Link="Diagnostics/StateReport.TestHost.cs" />
+    <Compile Include="../IVSoftware.Portable.SQLiteMarkdown.Core.Handwritten.Tests/QueryDiagnostics.cs" Link="Diagnostics/QueryDiagnostics.cs" />
+  </ItemGroup>
+  <!-- Historical test fixtures stay outside the published library. -->
+  <ItemGroup>
+    <Compile Include="../IVSoftware.Portable.SQLiteMarkdown/Collections/Preview/*.cs" Link="Models/Preview/%(Filename)%(Extension)" />
+    <Compile Include="../IVSoftware.Portable.SQLiteMarkdown/Common/ChainOfCustody.cs" Link="Models/AffinityPrototype/Common/ChainOfCustody.cs" />
+  </ItemGroup>
 </Project>

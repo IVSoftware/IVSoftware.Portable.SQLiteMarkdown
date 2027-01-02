@@ -5,7 +5,6 @@ using IVSoftware.Portable.Common.Exceptions;
 using IVSoftware.Portable.Disposable;
 using IVSoftware.Portable.SQLiteMarkdown.Collections;
 using IVSoftware.Portable.SQLiteMarkdown.Common;
-using IVSoftware.Portable.SQLiteMarkdown.Internal;
 using IVSoftware.Portable.SQLiteMarkdown.MSTest.Models;
 using IVSoftware.Portable.Xml.Linq.XBoundObject;
 using IVSoftware.WinOS.MSTest.Extensions;
@@ -351,7 +350,7 @@ Dictionary<string, ExpressionTestEntry> ExpressionTable
             }
         }
 Dictionary<string, ExpressionTestEntry>? _expressionTable = default;
-private class TestableMarkdownContext<T> : MarkdownContext<T>
+private class TestableMarkdownContext<T> : MarkdownContext<T>, ITestDatabase
         {
             public new SQLiteConnection FilterQueryDatabase
             {

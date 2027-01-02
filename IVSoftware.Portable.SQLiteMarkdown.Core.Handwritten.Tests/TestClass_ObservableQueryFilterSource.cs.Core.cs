@@ -8,7 +8,6 @@ using IVSoftware.Portable.Disposable;
 using IVSoftware.Portable.SQLiteMarkdown.Collections;
 using IVSoftware.Portable.SQLiteMarkdown.Common;
 using IVSoftware.Portable.SQLiteMarkdown.Events;
-using IVSoftware.Portable.SQLiteMarkdown.Internal;
 using IVSoftware.Portable.SQLiteMarkdown.MSTest.Models;
 using IVSoftware.Portable.SQLiteMarkdown.MSTest.Models.DemoDB;
 using IVSoftware.Portable.SQLiteMarkdown.MSTest.Models.QFTemplates;
@@ -1761,7 +1760,7 @@ SELECT * FROM items WHERE
 
                         Assert.AreEqual(
                             FilteringState.Armed,
-                            oqfs.Clear(all: false),     // <- EXECUTES THE CLEAR
+                            ((IObservableQueryFilterSource)oqfs).Clear(all: false),
                             "Expecting EMPTY input text WITHOUT regressing to Query. THIS MEANS ALL 12 ITEMS ARE SHOWN!"
                         );
 
