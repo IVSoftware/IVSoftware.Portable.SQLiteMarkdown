@@ -4,7 +4,11 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<!-- Critical configuration -->
-		<TargetFramework>net8.0-windows</TargetFramework>
+		<OutputType>Exe</OutputType>
+        <EnableMSTestRunner>true</EnableMSTestRunner>
+        <UseVSTest>false</UseVSTest>
+        <IsPackable>false</IsPackable>
+        <TargetFramework>net8.0-windows</TargetFramework>
 		<UseWindowsForms>True</UseWindowsForms>
 		<!-- Win32 and STA threading is now enabled for this test project -->
 	</PropertyGroup>

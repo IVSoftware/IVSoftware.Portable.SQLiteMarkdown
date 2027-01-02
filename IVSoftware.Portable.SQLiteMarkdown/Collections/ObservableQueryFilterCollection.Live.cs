@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 
 namespace IVSoftware.Portable.SQLiteMarkdown.Collections
@@ -20,9 +21,29 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
 
         protected override bool HasActiveVisibilityFilter => hasAppliedTextFilter || base.HasActiveVisibilityFilter;
 
-        protected override StdRouteKey MatchRoute => hasAppliedTextFilter && restrictiveTextFilter
-            ? base.MatchRoute is StdRouteKey.PMatch or StdRouteKey.AND ? StdRouteKey.AND : StdRouteKey.QMatch
-            : base.MatchRoute;
+        protected override StdRouteKey MatchRoute => ResolveRoute(out _);
+
+        private StdRouteKey ResolveRoute(out bool adaptive)
+        {
+            adaptive = false;
+            bool text = hasAppliedTextFilter && restrictiveTextFilter;
+            if (context is null) return base.MatchRoute;
+            if (PredicatedImpl.ActivePredicates.Count == 0)
+                return text ? StdRouteKey.QMatch : base.MatchRoute;
+
+            var restricted = text ? StdRouteKey.AND : StdRouteKey.PMatch;
+            if (!UseAdaptiveShowAll || HasExplicitEmptyPredicateRoute) return restricted;
+            var eligible = ModelNodesForRoute(text ? StdRouteKey.QMatch : StdRouteKey.CanonicalRoute);
+            bool any = false;
+            foreach (var node in eligible)
+            {
+                if (node.Attribute("model") is not XBoundAttribute) continue;
+                any = true;
+                if ((bool?)node.Attribute("pmatch") == true) return restricted;
+            }
+            adaptive = any;
+            return text ? StdRouteKey.QMatch : StdRouteKey.CanonicalRoute;
+        }
 
         /// <summary>
         /// Reads the model's match route with collapsed ancestors excluded from presentation.
@@ -81,7 +102,7 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
         protected override void OnPropertyChanged(PropertyChangedEventArgs e)
         {
             if (context is not null && e is ItemPropertyChangedEventArgs edit && edit.Item is T record
-                && !refreshingRows && FilterContentProperties.Contains(edit.PropertyName!))
+                && !replacingCanon && !refreshingRows && FilterContentProperties.Contains(edit.PropertyName!))
                 QueueEditedRecord(record, edit.PropertyName);
             base.OnPropertyChanged(e);
         }
@@ -100,7 +121,8 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
             lock (pendingGate)
                 foreach (var pair in nodes) pendingRows[pair.Key] = record;
             context.StartOrRestart();
-            settlement = SettleAsync(revision, inputChanged: false);
+            // A pending text publication can drain the same queue. Await both publications.
+            settlement = Task.WhenAll(settlement, SettleAsync(revision, inputChanged: false));
         }
 
         private void ResetPendingRows()

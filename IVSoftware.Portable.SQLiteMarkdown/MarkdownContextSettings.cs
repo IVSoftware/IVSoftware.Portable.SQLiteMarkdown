@@ -13,7 +13,7 @@ namespace IVSoftware.Portable.SQLiteMarkdown
         AllowPluralize,
 
         /// <summary>
-        /// Enables custom visual cues when a filter hides all the unfiltered items.
+        /// Allows a modeled collection to relax predicates when none of the text matches pass.
         /// </summary>
         UseAdaptiveShowAll,
     }

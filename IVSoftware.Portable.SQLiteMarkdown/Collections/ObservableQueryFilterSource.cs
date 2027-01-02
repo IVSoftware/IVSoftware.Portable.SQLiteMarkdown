@@ -296,7 +296,10 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
 
         public new void Clear(bool all = false)
         {
+            // Query-only has no filter transition to distinguish text clear from terminal clear.
+            bool textOnly = !all && QueryFilterConfig == QueryFilterConfig.Query && InputText.Length != 0;
             base.Clear(all);
+            if (textOnly) return;
             if (FilteringState < FilteringState.Armed)
             {
 #if DEBUG
@@ -452,6 +455,9 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
 
         protected override void OnInputTextChanged()
         {
+            // No projection exists to filter yet. Stay armed until records arrive.
+            if (QueryFilterConfig == QueryFilterConfig.Filter && _unfilteredItems.Count == 0
+                && FilteringState == FilteringState.Armed) return;
             base.OnInputTextChanged();
 
             switch (FilteringState)

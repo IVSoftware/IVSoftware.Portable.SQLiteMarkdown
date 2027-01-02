@@ -121,14 +121,14 @@ namespace IVSoftware.Portable.SQLiteMarkdown
 
         [Obsolete("Use for backward test compatibility only.")]
         public static MarkdownContextOR ParseSqlMarkdown<T>(
-            this string expr,
+            string expr,
             ref ValidationState validationState,
             Predicate<string> validationPredicate = null!)
             => ExtensionsOR.ParseSqlMarkdown<T>(expr, ref validationState, validationPredicate);
 
         [Obsolete("Use for backward test compatibility only.")]
         public static MarkdownContextOR ParseSqlMarkdown<T>(
-            this string expr,
+            string expr,
             ref SearchEntryState searchEntryState)
             => ExtensionsOR.ParseSqlMarkdown<T>(expr, ref searchEntryState);
 

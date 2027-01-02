@@ -217,7 +217,11 @@ namespace IVSoftware.Portable.SQLiteMarkdown
                 }
                 else
                 {
-                    throw new InvalidOperationException("Proxy type does not resolve to the contract table.");
+                    this.ThrowHard<InvalidOperationException>(
+                        $"Proxy type resolves to a different table '{ProxyType.GetSQLiteMapping().TableName}' and is " +
+                        $"not permitted to bypass the single-table contract for '{ContractTableMapping.TableName}'.");
+                    xast = null!;
+                    return string.Empty;
                 }
             }
 
@@ -1907,7 +1911,7 @@ namespace IVSoftware.Portable.SQLiteMarkdown
         DisposableHost? _dhostEpochReferenceCount = null;
 
 #if DEBUG
-        protected SemaphoreSlimWithTrace _ready { get; } = new SemaphoreSlimWithTrace(1, 1);
+        protected SemaphoreSlim _ready { get; } = new SemaphoreSlimWithTrace(1, 1);
 #else
         protected SemaphoreSlim _ready { get; } = new SemaphoreSlim(1, 1);
 #endif

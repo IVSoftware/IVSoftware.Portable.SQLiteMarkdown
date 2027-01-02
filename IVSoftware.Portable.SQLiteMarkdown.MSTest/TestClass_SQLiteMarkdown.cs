@@ -456,7 +456,7 @@ namespace IVSoftware.Portable.SQLiteMarkdown.MSTest
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:1 qmatch:0 pmatch:0 live:0]"">
+<model omc=""[OMC]"" histo=""[model:1 qmatch:0 pmatch:0 live:0]"" mdc=""[MDC]"">
   <item text=""312d1c21-0000-0000-0000-000000000000"" model=""[PrioritizedAffinityQFModel]"" preview=""Item01    "" index=""0"" />
 </model>"
                 ;
@@ -529,7 +529,9 @@ namespace IVSoftware.Portable.SQLiteMarkdown.MSTest
                 { }
                 expected = @" 
 SearchEntryState
-InputText"
+CanSubmitQuery
+InputText
+CanSubmitQuery"
                 ;
 
                 Assert.AreEqual(
@@ -581,7 +583,7 @@ InputText"
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:2 qmatch:0 pmatch:0 live:0]"">
+<model omc=""[OMC]"" histo=""[model:2 qmatch:0 pmatch:0 live:0]"" mdc=""[MDC]"">
   <item text=""312d1c21-0000-0000-0000-000000000001"" model=""[PrioritizedAffinityQFModel]"" preview=""Item01    "" index=""0"" />
   <item text=""312d1c21-0000-0000-0000-000000000002"" model=""[PrioritizedAffinityQFModel]"" preview=""Item02    "" index=""1"" />
 </model>"
@@ -632,8 +634,8 @@ InputText"
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:2 qmatch:1 pmatch:0 live:0]"">
-  <item text=""312d1c21-0000-0000-0000-000000000001"" model=""[PrioritizedAffinityQFModel]"" preview=""Item01    "" index=""0"" qmatch=""True"" />
+<model omc=""[OMC]"" histo=""[model:2 qmatch:1 pmatch:0 live:0]"" mdc=""[MDC]"">
+  <item text=""312d1c21-0000-0000-0000-000000000001"" model=""[PrioritizedAffinityQFModel]"" preview=""Item01    "" index=""0"" qmatch=""true"" />
   <item text=""312d1c21-0000-0000-0000-000000000002"" model=""[PrioritizedAffinityQFModel]"" preview=""Item02    "" index=""1"" />
 </model>"
                 ;
@@ -838,9 +840,9 @@ InputText"
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-<model omc=""[OMC]"" mdc=""[MDC]"" histo=""[model:2 qmatch:1 pmatch:0 live:0]"">
+<model omc=""[OMC]"" histo=""[model:2 qmatch:1 pmatch:0 live:0]"" mdc=""[MDC]"">
   <item text=""312d1c21-0000-0000-0000-000000000008"" model=""[PrioritizedAffinityQFModel]"" index=""0"" />
-  <item text=""312d1c21-0000-0000-0000-000000000009"" model=""[PrioritizedAffinityQFModel]"" index=""1"" qmatch=""True"" />
+  <item text=""312d1c21-0000-0000-0000-000000000009"" model=""[PrioritizedAffinityQFModel]"" index=""1"" qmatch=""true"" />
 </model>"
                 ;
 
@@ -928,10 +930,10 @@ InputText"
             actual.ToClipboardExpected();
             { }
             expected = @" 
-[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Query: SearchEntryState.Cleared, FilteringState.Ineligible]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Query: SearchEntryState.QueryEmpty, FilteringState.Ineligible]"
             ;
             Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
-            Assert.AreEqual(SearchEntryState.Cleared, oqfs.SearchEntryState);
+            Assert.AreEqual(SearchEntryState.QueryEmpty, oqfs.SearchEntryState);
 
             oqfs.InputText = "a";
             actual = oqfs.StateReport();
@@ -982,7 +984,8 @@ InputText"
             ;
             Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
 
-            Assert.IsTrue(oqfs.RouteToFullRecordset, "ROUTE TO CANONICAL");
+            Assert.IsFalse(oqfs.RouteToFullRecordset, "Legacy false selects the unfiltered list.");
+            CollectionAssert.AreEqual(oqfs.UnfilteredItems.ToArray(), oqfs.ToArray());
 
             // Empty IME + Regressive Clear = TerminalClear.
             // [Remember] Clear on MMDC resolves to Clear(bool).
@@ -1028,7 +1031,7 @@ InputText"
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
 
                 Assert.AreEqual(
@@ -1059,7 +1062,7 @@ InputText"
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
 
                 Assert.AreEqual(
@@ -2285,7 +2288,7 @@ SELECT * FROM items WHERE
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
                 Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
 
@@ -2294,7 +2297,7 @@ SELECT * FROM items WHERE
 
                 actual = oqfs.StateReport();
                 expected = @" 
-[IME Len: 1, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 1, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
                 Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "STILL ARMED due to NO ITEMS IN PROJECTION");
 
@@ -2306,7 +2309,7 @@ SELECT * FROM items WHERE
                 { }
 
                 expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
                 Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
             }

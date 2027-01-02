@@ -2,7 +2,7 @@ using IVSoftware.Portable.Xml.Linq;
 using System.Collections.Specialized;
 using IVSoftware.Portable.Collections;
 using IVSoftware.Portable.Collections.Events;
-using IVSoftware.Portable.Collections.Internal;
+using System.Collections;
 using IVSoftware.Portable.SQLiteMarkdown.Collections;
 using IVSoftware.Portable.Xml.Linq.XBoundObject;
 using SQLite;
@@ -40,14 +40,15 @@ internal static class QueryDiagnostics
         params object[] _)
     {
         var sb = new System.Text.StringBuilder();
-        if (e.TryNormalizeTargets(
-            out var Action,
-            out var Reason,
-            out var NewItems,
-            out var NewStartingIndex,
-            out var OldItems,
-            out var OldStartingIndex))
+        if (e is NotifyCollectionChangedEventArgs || e is NotifyCollectionChangingEventArgs)
         {
+            var (Action, NewItems, NewStartingIndex, OldItems, OldStartingIndex) =
+                e is NotifyCollectionChangingEventArgs pre
+                    ? (pre.Action.ToString(), pre.NewItems, pre.NewStartingIndex, pre.OldItems, pre.OldStartingIndex)
+                    : Completed((NotifyCollectionChangedEventArgs)e);
+
+            static (string, IList?, int, IList?, int) Completed(NotifyCollectionChangedEventArgs post)
+                => (post.Action.ToString(), post.NewItems, post.NewStartingIndex, post.OldItems, post.OldStartingIndex);
             sb.Append(Action.ToString().PadRight(8));
             sb.Append($"NewItems={(NewItems?.Count.ToString() ?? "*").PadRight(2)} ");
             sb.Append($"OldItems={(OldItems?.Count.ToString() ?? "*").PadRight(2)} ");

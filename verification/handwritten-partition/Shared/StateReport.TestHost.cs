@@ -1,4 +1,4 @@
-// Original diagnostic formatter, relocated into the verification host verbatim.
+// Report the public collection state when it differs from its composed context.
 using IVSoftware.Portable.Collections;
 using IVSoftware.Portable.Common.Exceptions;
 using IVSoftware.Portable.Xml.Linq;
@@ -13,7 +13,10 @@ using System.Xml.Linq;
 namespace IVSoftware.Portable.SQLiteMarkdown.MSTest;
 internal static class StateReportTestHost
 {
-public static string StateReport(this IModeledCollection @this, bool includeRK = false)
+    public static string StateReport<T>(this Collections.ObservableQueryFilterCollection<T> source, bool includeRK = false)
+            => StateReport(source, includeRK, source.IsFiltering);
+
+        public static string StateReport(this IModeledCollection @this, bool includeRK = false, bool? filtering = null)
         {
             var builder = new List<string>();
 
@@ -42,7 +45,7 @@ public static string StateReport(this IModeledCollection @this, bool includeRK =
             string localReportWithMDC()
             {
                 builder.Add($"[IME Len: {mdc.InputText.Length}");
-                builder.Add($"IsFiltering: {mdc.IsFiltering}]");
+                builder.Add($"IsFiltering: {filtering ?? mdc.IsFiltering}]");
                 if (@this is IList list)
                 {
                     builder.Add($"[Net: {list.Count}");

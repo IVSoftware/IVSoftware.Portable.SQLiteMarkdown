@@ -48,11 +48,17 @@ namespace IVSoftware.Portable.SQLiteMarkdown
                 {
                     this.ThrowPolicyException(
                         MarkdownContextPolicy.ImmutableContractType);
-                    _contractType = value;
                 }
             }
         }
         Type _contractType;
+
+        /// <summary>
+        /// Preserves the legacy override slot for derived contexts.
+        /// </summary>
+        [Obsolete("ContractType is fixed at construction. Create a new context to change it.")]
+        protected virtual void OnContractTypeChanged()
+            => this.ThrowHard<NotSupportedException>("ContractType is fixed at construction.");
 
 
         public TableMapping ContractTableMapping { get; }

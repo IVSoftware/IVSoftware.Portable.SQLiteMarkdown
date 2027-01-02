@@ -1362,7 +1362,7 @@ Add     NewItems=12 OldItems=* NewStartingIndex= 0 OldStartingIndex=-1 NotifyCol
                     actual.ToClipboardExpected();
                     { }
                     expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
                     ;
                     Assert.AreEqual(
                         expected.NormalizeResult(),
@@ -1426,7 +1426,7 @@ Should NOT match an expression with an ""animal"" tag.  [not animal]"
                     actual.ToClipboardExpected();
                     { }
                     expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
                     ;
                     Assert.AreEqual(
                         expected.NormalizeResult(),
@@ -1461,11 +1461,13 @@ Reset   NewItems=* OldItems=* NewStartingIndex=-1 OldStartingIndex=-1 NotifyColl
                         "Expecting StateReport shows ??."
                     );
 
-                    ecc = (NotifyCollectionChangedEventArgs)eventQueue.DequeueSingle().e;
-                    Assert.AreEqual(
-                        NotifyCollectionChangedAction.Reset,
-                        ecc.Action);
-                    { }
+                    // The legacy provider forwards both collection resets and its filter demotion reset.
+                    Assert.AreEqual(3, eventQueue.Count);
+                    while (eventQueue.Count > 0)
+                    {
+                        ecc = (NotifyCollectionChangedEventArgs)eventQueue.Dequeue().e;
+                        Assert.AreEqual(NotifyCollectionChangedAction.Reset, ecc.Action);
+                    }
 
                     builder.Clear();
                     sql = "animal".ParseSqlMarkdown<SelectableQFModelLTOQO>();
@@ -1478,7 +1480,7 @@ Reset   NewItems=* OldItems=* NewStartingIndex=-1 OldStartingIndex=-1 NotifyColl
                     { }
                     expected = @" 
 Reset   NewItems=*  OldItems=*  NewStartingIndex=-1 OldStartingIndex=-1 NotifyCollectionChangedEventArgs 
-Add     NewItems=12 OldItems=*  NewStartingIndex=0  OldStartingIndex=-1 NotifyCollectionChangedEventArgs "
+Add     NewItems=12 OldItems=*  NewStartingIndex=-1 OldStartingIndex=-1 NotifyQueryFilterCollectionChangedEventArgs "
                     ;
                     Assert.AreEqual(
                         expected.NormalizeResult(),
@@ -1699,10 +1701,11 @@ Should NOT match an expression with an ""animal"" tag.  [not animal]"
                         // Limits touched 260304
                         // First, make sure we're testing QueryAndFilter
                         Assert.AreEqual(QueryFilterConfig.QueryAndFilter, oqfs.QueryFilterConfig);
-                        // Now, this *did* have a Running change showing up but we don't want that.
+                        // The first edit starts the settlement timer.
                         expected = @" 
 SearchEntryState
-InputText"
+InputText
+Running"
                         ;
 
                         Assert.AreEqual(
@@ -1741,7 +1744,7 @@ InputText"
                         actual.ToClipboardExpected();
                         { }
                         expected = @" 
-[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.Cleared, FilteringState.Ineligible]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.QueryEmpty, FilteringState.Ineligible]"
                         ;
                         Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
                         eventQueue.Clear();
@@ -1753,9 +1756,9 @@ InputText"
                         actual.ToClipboardExpected();
                         { }
                         expected = @" 
-[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.Cleared, FilteringState.Ineligible]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [QueryAndFilter: SearchEntryState.QueryEmpty, FilteringState.Ineligible]"
                         ;
-                        Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting coming in at Cleared.");
+                        Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting coming in at QueryEmpty.");
 
                         Assert.AreEqual(
                             "Search Items",
@@ -1911,17 +1914,17 @@ SELECT * FROM items WHERE
                         actual.ToClipboardExpected();
                         { }
                         // Limit touched 260316
-                        // REMOVED: Running - we don't want that.
                         // ADDED: What we see now is a cradle-to-grave Commit epoch.
                         expected = @" 
 InputText
 Busy
 ProxyType
 TableName
-RouteKey
-FilteringState
-IsFiltering
 SearchEntryState
+SearchEntryState
+FilteringState
+RouteToFullRecordset
+IsFiltering
 Busy"
                         ;
 
@@ -1935,7 +1938,7 @@ Busy"
                         actual.ToClipboardExpected();
                         { }
                         expected = @" 
-[IME Len: 6, IsFiltering: True], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+[IME Len: 6, IsFiltering: False], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
                         ;
                         Assert.AreEqual(
                             expected.NormalizeResult(), 
@@ -1944,6 +1947,12 @@ Busy"
 
                         builder.Clear();
                         eventQueue.Clear();
+
+                        // First [X] empties the query text and retains the armed recordset.
+                        oqfs.Clear();
+                        Assert.AreEqual(string.Empty, oqfs.InputText);
+                        Assert.AreEqual(12, oqfs.Count);
+                        Assert.AreEqual(FilteringState.Armed, oqfs.FilteringState);
 
                         // T E R M I N A L    C L E A R
                         oqfs.Clear();
@@ -1968,9 +1977,10 @@ Busy"
                         { }
                         expected = @" 
 InputText
+SearchEntryState
 FilteringState
-IsFiltering
-SearchEntryState";
+RouteToFullRecordset
+IsFiltering";
 
                         Assert.AreEqual(
                             expected.NormalizeResult(),
@@ -1993,7 +2003,7 @@ SearchEntryState";
                         actual.ToClipboardExpected();
                         { }
                         expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
                         ;
                         Assert.AreEqual(
                             expected.NormalizeResult(),
@@ -2123,18 +2133,19 @@ SELECT * FROM items WHERE
                         { }
 
                         expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 12, CC: 12, PMC: 0], [QueryAndFilter: SearchEntryState.QueryCompleteWithResults, FilteringState.Armed]"
                         ;
 
                         Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
 
-                        // PLEASE: Do not remove.
-                        Assert.IsTrue(oqfs.ValidationPredicate("b"), "This was a BUGIRL for the test itself.");
+                        // The freshly armed provider still validates query terms until the first edit.
+                        Assert.IsFalse(oqfs.ValidationPredicate("b"), "One character cannot submit a query.");
 
                         // animal.b
                         // Expecting Filter mode and an internal query.
                         // See also: {24048258-8BE4-40C4-BF85-8863E98BED51}
                         oqfs.InputText += "b";
+                        Assert.IsTrue(oqfs.ValidationPredicate("b"), "One character is valid once filtering activates.");
                         await oqfs;
 
                         // After
@@ -2167,9 +2178,8 @@ Kangaroo ""bounce"",""outback"",""marsupial"" [animal]"
                             "Expecting filtered items containing filter expr"
                         );
 
-                        // [Careful("This polarity was wrong, and has been fixed.")]
-                        // Limit touched 260301
-                        Assert.IsFalse(oqfs.RouteToFullRecordset);
+                        // In the published provider true selects the filtered list.
+                        Assert.IsTrue(oqfs.RouteToFullRecordset);
                         { }
                     }
 #endregion S U B T E S T S

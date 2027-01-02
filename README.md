@@ -1,12 +1,33 @@
 # Expression Parsing
 
-## 2.0.0-rc and connection lifetime
+## 2.0.0-rc.0
 
-The release solution is [SQLiteMarkdown.RC.slnx](SQLiteMarkdown.RC.slnx).
-The agreed scope and ownership are recorded in [Essential IP](verification/rc/ESSENTIAL-IP.md).
-This RC retains the published query/filter provider and adds `SQLitePrismaConnection`.
-The experimental XML-modeled collection and temporal-affinity implementations are
-excluded from the package. Their historical sources and mixed tests remain preserved.
+Use `ObservableQueryFilterSource<T>` for the existing query and filter workflow.
+Use `ObservableQueryFilterCollection<T>` when the screen also needs an XML model,
+tracked predicates or a routed view. Both ship in SQLiteMarkdown. The modeled collection
+extends `ObservableModeledCollection<T>` from IVSoftware.Portable.Xml.Linq.Collections
+1.0.0-rc.1. Temporal affinity remains outside this package.
+
+For the modeled collection, Armed means the in-memory query mirror is ready.
+`HasHiddenRecords` reports whether the view omits rows. With `UseAdaptiveShowAll`
+enabled (the default), a predicate that hides every text match yields to the text filter.
+If 12 of 14 rows match the text and none of those 12 are checked, showing checked rows
+falls back to those 12. `IsAdaptiveShowAll` reports that fallback. Zero text matches
+still means zero rows. The application chooses its visual cues.
+
+`MarkdownContext.ContractType` stays fixed. The protected virtual
+`OnContractTypeChanged()` remains available for existing overrides and is obsolete.
+Create a new context to change the contract.
+
+Debug uses the XML Collections peer project. DebugNuGet and Release consume its
+published package. See [the RC solution](SQLiteMarkdown.RC.slnx) for compatibility,
+collection and connection checks.
+
+In Query-only mode, the first [X] clears nonempty text and keeps the current records.
+A second [X] clears the recordset. This changes the beta provider’s first-clear behavior.
+Backspacing to empty leaves the recordset intact. Use `Clear(all: true)` for an immediate reset.
+
+### Connection lifetime
 
 Compose one `SQLitePrismaConnection` per database owner. It exposes `Query`, `Insert`,
 `InsertOrReplace`, `Update`, `Delete`, `Execute`, and `CreateTable`, with asynchronous

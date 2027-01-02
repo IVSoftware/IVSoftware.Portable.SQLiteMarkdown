@@ -25,7 +25,7 @@ internal static class SQLiteContractMapping
         var hierarchy = new List<Type>();
         for (Type? current = type; current is not null && current != typeof(object); current = current.BaseType)
             hierarchy.Add(current);
-        Type owner = hierarchy.LastOrDefault(candidate => candidate.GetCustomAttribute<TableAttribute>(false) is not null) ?? type;
+        Type owner = hierarchy.FirstOrDefault(candidate => candidate.GetCustomAttribute<TableAttribute>(false) is not null) ?? type;
         TableMapping mapping = Mappings.GetOrAdd(owner, candidate => new TableMapping(candidate, CreateFlags.None));
         if (contractType is null || contractType == type) return mapping;
         TableMapping contract = contractType.GetSQLiteMapping();

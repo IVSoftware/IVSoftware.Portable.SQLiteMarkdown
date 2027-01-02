@@ -25,13 +25,17 @@ public class Nemesis_RcWorkflowTests
     ];
 
     [TestMethod]
-    public void LibraryDoesNotReferenceExtractedEngines()
+    public void QueryProvidersShareAnAssemblyAndModelOwnershipRemainsExternal()
     {
         var assembly = typeof(MarkdownContext).Assembly;
+        Assert.AreSame(assembly, typeof(ObservableQueryFilterSource<>).Assembly);
+        Assert.AreSame(assembly, typeof(ObservableQueryFilterCollection<>).Assembly);
+        Assert.AreSame(assembly, typeof(SQLitePrismaConnection).Assembly);
+        var model = typeof(ObservableQueryFilterCollection<>).BaseType!.GetGenericTypeDefinition();
+        Assert.AreEqual(typeof(IVSoftware.Portable.Collections.ObservableModeledCollection<>), model);
+        Assert.AreEqual("IVSoftware.Portable.Xml.Linq.Collections", model.Assembly.GetName().Name);
         Assert.IsFalse(assembly.GetReferencedAssemblies().Any(reference =>
-            reference.Name!.Contains("Collections", StringComparison.OrdinalIgnoreCase) ||
-            reference.Name.Contains("Affinity", StringComparison.OrdinalIgnoreCase) ||
-            reference.Name.Contains("OnePage", StringComparison.OrdinalIgnoreCase)));
+            reference.Name!.Contains("Affinity") || reference.Name.Contains("OnePage")));
         Assert.IsFalse(assembly.GetTypes().Any(type => type.Name.Contains("Affinity") || type.Name.Contains("ModeledCollection")));
     }
 

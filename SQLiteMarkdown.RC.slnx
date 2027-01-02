@@ -8,4 +8,6 @@
   <Project Path="IVSoftware.Portable.SQLiteMarkdown.RC.Handwritten.Tests/IVSoftware.Portable.SQLiteMarkdown.RC.Handwritten.Tests.csproj" />
   <Project Path="IVSoftware.Portable.SQLiteMarkdown.RC.Nemesis.Tests/IVSoftware.Portable.SQLiteMarkdown.RC.Nemesis.Tests.csproj" />
   <Project Path="SQLiteMarkdown.V2.RC.ModelIntegration.Tests/SQLiteMarkdown.V2.RC.ModelIntegration.Tests.csproj" />
+  <Project Path="SQLiteMarkdown.V2.Beta.Compatibility.Tests/SQLiteMarkdown.V2.Beta.Compatibility.Tests.csproj" />
+  <Project Path="IVSoftware.Portable.SQLiteMarkdown.Nemesis.Tests/IVSoftware.Portable.SQLiteMarkdown.Nemesis.Tests.csproj" />
 </Solution>

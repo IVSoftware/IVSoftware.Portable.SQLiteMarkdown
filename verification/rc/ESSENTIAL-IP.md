@@ -1,3 +1,5 @@
+> Historical verification before 2.0.0-rc.0. The [current release scope](../../README.md) includes both query sources and XML Collections 1.0.0-rc.1.
+
 # SQLiteMarkdown RC — Essential IP
 
 Agreed October 28, 2026. Gabriel implements the RC under YTW. Local source,

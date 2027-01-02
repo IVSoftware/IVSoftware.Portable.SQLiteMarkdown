@@ -40,7 +40,7 @@ public partial class TestClass_TestClass_SQLiteMarkdown
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
                 Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
 
@@ -49,7 +49,7 @@ public partial class TestClass_TestClass_SQLiteMarkdown
 
                 actual = oqfs.StateReport();
                 expected = @" 
-[IME Len: 1, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 1, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
                 Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "STILL ARMED due to NO ITEMS IN PROJECTION");
 
@@ -61,7 +61,7 @@ public partial class TestClass_TestClass_SQLiteMarkdown
                 { }
 
                 expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
                 Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
             }

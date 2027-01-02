@@ -1,3 +1,36 @@
+# SQLiteMarkdown 2.0.0-rc.0 verification
+
+On Astralis, both unsigned configurations built with warnings and zero errors.
+The direct MSTest executables reported no failures or skips.
+
+| Solution | Debug | DebugNuGet |
+| --- | ---: | ---: |
+| IVSoftware.Portable.SQLiteMarkdown.sln | 111/111 | 111/111 |
+| SQLiteMarkdown.RC.slnx | 88/88 | 88/88 |
+
+The totals overlap. Both solutions run 19 collection checks and the model integration
+witness. The main solution also runs 60 mixed handwritten, 29 Core and two V1 checks.
+The RC adds 34 beta compatibility, 14 RC handwritten and 20 RC workflow checks.
+XML Collections separately passed 17 handwritten checks, including the moved rollback matrix.
+
+The dependency graph for each solution resolves XML Collections 1.0.0-rc.1 as a
+project in Debug and a nuget.org package in DebugNuGet. The public and protected API
+comparison found no missing entries against 1.2.0 or 2.0.0-beta. It also checks virtual
+slots and extension method ownership. It does not prove identical runtime behavior.
+
+The beta compatibility project preserves the original 34 methods. Approved adjustments
+cover tag formatting, two obsolete SQLite bootstrap calls and sqlite-net's native
+inherited table name. Clipboard output is an authoring aid. In Query-only mode the
+first clear now retains the rows when clearing nonempty text. A second clear removes
+the rows. Both providers have a regression test for this intentional change.
+
+Release signing, inspection of the resulting Release package and publication remain
+developer-owned. Run `inspect-package.py` after the signed Release build.
+
+---
+
+> Historical verification before 2.0.0-rc.0. The [current release scope](../../README.md) includes both query sources and XML Collections 1.0.0-rc.1.
+
 # SQLiteMarkdown 2.0.0-rc — local verification
 
 October 28, 2026. Source and local package preparation are complete for the focused

@@ -55,10 +55,10 @@ public partial class TestClass_TestClass_SQLiteMarkdown
             actual.ToClipboardExpected();
             { }
             expected = @" 
-[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Query: SearchEntryState.Cleared, FilteringState.Ineligible]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Query: SearchEntryState.QueryEmpty, FilteringState.Ineligible]"
             ;
             Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
-            Assert.AreEqual(SearchEntryState.Cleared, oqfs.SearchEntryState);
+            Assert.AreEqual(SearchEntryState.QueryEmpty, oqfs.SearchEntryState);
 
             oqfs.InputText = "a";
             actual = oqfs.StateReport();
@@ -109,7 +109,8 @@ public partial class TestClass_TestClass_SQLiteMarkdown
             ;
             Assert.AreEqual(expected.NormalizeResult(), actual.NormalizeResult(), "Expecting StateReport to match.");
 
-            Assert.IsTrue(oqfs.RouteToFullRecordset, "ROUTE TO CANONICAL");
+            Assert.IsFalse(oqfs.RouteToFullRecordset, "Legacy false selects the unfiltered list.");
+            CollectionAssert.AreEqual(oqfs.UnfilteredItems.ToArray(), oqfs.ToArray());
 
             // Empty IME + Regressive Clear = TerminalClear.
             // [Remember] Clear on MMDC resolves to Clear(bool).
@@ -143,7 +144,7 @@ public partial class TestClass_TestClass_SQLiteMarkdown
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
 
                 Assert.AreEqual(
@@ -174,7 +175,7 @@ public partial class TestClass_TestClass_SQLiteMarkdown
                 actual.ToClipboardExpected();
                 { }
                 expected = @" 
-[IME Len: 0, IsFiltering: True], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.QueryCompleteNoResults, FilteringState.Armed]"
+[IME Len: 0, IsFiltering: False], [Net: 0, CC: 0, PMC: 0], [Filter: SearchEntryState.Cleared, FilteringState.Armed]"
                 ;
 
                 Assert.AreEqual(

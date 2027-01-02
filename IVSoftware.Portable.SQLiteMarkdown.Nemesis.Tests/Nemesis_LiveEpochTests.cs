@@ -1,4 +1,6 @@
+using IVSoftware.Portable.SQLiteMarkdown.Common;
 using IVSoftware.Portable.Collections;
+using IVSoftware.Portable.Collections.Events;
 using IVSoftware.Portable.Collections.Tracking;
 using IVSoftware.Portable.SQLiteMarkdown.Collections;
 using IVSoftware.Portable.Xml.Linq;
@@ -166,6 +168,7 @@ public sealed class Nemesis_LiveEpochTests
         edited.Description = "orange";
         await Settle(source);
 
+        Assert.AreEqual("", source.LastError);
         Assert.AreEqual(0, textSettlements);
         Assert.AreEqual("apple", source.InputText);
         Assert.AreEqual(0, source.Model.Descendants().Attributes("live").Count());
@@ -177,6 +180,7 @@ public sealed class Nemesis_LiveEpochTests
     public async Task LastPredicateVetoSurvivesLaterTextReconciliation()
     {
         var source = Source();
+        source.UseAdaptiveShowAll = false;
         var edited = new Row { Id = "edited", Description = "apple" };
         var hidden = new Row { Id = "hidden", Description = "apple", IsChecked = true };
         var other = new Row { Id = "other", Description = "pear", IsChecked = true };
@@ -242,6 +246,92 @@ public sealed class Nemesis_LiveEpochTests
         await Settle(source);
         Assert.IsNull(node.Attribute("live"), "Only the changed text request ends this protection.");
         CollectionAssert.AreEqual(new[] { edited }, source.ToArray());
+    }
+
+    [TestMethod]
+    public async Task AdaptiveShowAllRelaxesOnlyThePredicate()
+    {
+        var source = Source();
+        var rows = Enumerable.Range(0, 14).Select(i => new Row
+        {
+            Id = i.ToString(), Description = i < 12 ? "apple" : "pear", IsChecked = i == 13
+        }).ToArray();
+        source.InitializeFilterOnlyMode(rows);
+        source.PredicatedImpl.ActivatePredicates(StdPredicate.IsChecked);
+        Assert.AreEqual(1, source.Count);
+        Assert.IsFalse(source.IsAdaptiveShowAll);
+        source.InputText = "apple";
+        await Settle(source);
+        Assert.IsTrue(source.IsAdaptiveShowAll);
+        Assert.IsTrue(source.HasHiddenRecords);
+        CollectionAssert.AreEqual(rows.Take(12).ToArray(), source.ToArray());
+        source.UseAdaptiveShowAll = false;
+        Assert.AreEqual(0, source.Count);
+        Assert.IsFalse(source.IsAdaptiveShowAll);
+        source.UseAdaptiveShowAll = true;
+        Assert.AreEqual(12, source.Count);
+        source.InputText = "absent";
+        await Settle(source);
+        Assert.AreEqual(0, source.Count);
+        Assert.IsFalse(source.IsAdaptiveShowAll);
+        source.InputText = "";
+        await Settle(source);
+        CollectionAssert.AreEqual(new[] { rows[13] }, source.ToArray());
+    }
+
+    [TestMethod]
+    public async Task CancelledDigestPreservesFilterInputProjectionAndQueryMirror()
+    {
+        var source = Source();
+        var apple = new Row { Id = "one", Description = "apple" };
+        var pear = new Row { Id = "two", Description = "pear" };
+        source.InitializeFilterOnlyMode(new[] { apple, pear });
+        source.InputText = "apple";
+        await Settle(source);
+        var changing = source.AsInterface<INotifyCollectionChanging>()!;
+        changing.CollectionChangingEventingPolicy = CollectionChangingEventingPolicy.Coalesce;
+        bool cancelled = false;
+        changing.CollectionChanging += (_, e) =>
+        {
+            if (!cancelled && e.Reason == NotifyCollectionChangeReason.Digest)
+                e.Cancel = cancelled = true;
+        };
+        source.AsInterface<IRangeable<Row>>()!.AddRange(new[]
+        {
+            new Row { Id = "three", Description = "apple pie" },
+            new Row { Id = "four", Description = "fruit" }
+        });
+        await Settle(source);
+        Assert.IsTrue(cancelled);
+        Assert.AreEqual("apple", source.InputText);
+        Assert.AreEqual(FilteringState.Active, source.FilteringState);
+        CollectionAssert.AreEqual(new[] { apple }, source.ToArray());
+        Assert.AreEqual(2, source.CanonicalCount);
+        CollectionAssert.AreEquivalent(new[] { "one", "two" },
+            source.FilterQueryDatabase!.QueryScalars<string>("SELECT Id FROM items").ToArray());
+    }
+
+    [TestMethod]
+    public void QueryOnlyTextClearPreservesRowsUntilTerminalClear()
+    {
+        var rows = new[] { new Row { Id = "one" }, new Row { Id = "two" } };
+        var legacy = new ObservableQueryFilterSource<Row> { QueryFilterConfig = QueryFilterConfig.Query };
+        var modeled = new ObservableQueryFilterCollection<Row> { QueryFilterConfig = QueryFilterConfig.Query };
+        legacy.InputText = modeled.InputText = "ani";
+        legacy.ReplaceItems(rows);
+        modeled.LoadCanon(rows);
+        legacy.Clear();
+        modeled.Clear();
+        Assert.AreEqual(SearchEntryState.QueryEmpty, legacy.SearchEntryState);
+        Assert.AreEqual(SearchEntryState.QueryEmpty, modeled.SearchEntryState);
+        CollectionAssert.AreEqual(rows, legacy.ToArray());
+        CollectionAssert.AreEqual(rows, modeled.ToArray());
+        legacy.Clear();
+        modeled.Clear();
+        Assert.AreEqual(SearchEntryState.Cleared, legacy.SearchEntryState);
+        Assert.AreEqual(SearchEntryState.Cleared, modeled.SearchEntryState);
+        Assert.AreEqual(0, legacy.Count);
+        Assert.AreEqual(0, modeled.Count);
     }
 
     static ObservableQueryFilterCollection<Row> Source()

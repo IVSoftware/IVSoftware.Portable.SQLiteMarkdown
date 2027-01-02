@@ -85,14 +85,56 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
             }
         }
 
-        public bool IsFiltering => context.IsFiltering;
+        public bool IsFiltering => FilteringState != FilteringState.Ineligible;
+
+        /// <summary>
+        /// Allows a predicate with no visible matches to yield to the current text filter.
+        /// </summary>
+        public bool UseAdaptiveShowAll
+        {
+            get => context.Settings[StdMarkdownContextSetting.UseAdaptiveShowAll] is true;
+            set
+            {
+                if (UseAdaptiveShowAll == value) return;
+                context.Settings[StdMarkdownContextSetting.UseAdaptiveShowAll] = value;
+                RouteKey = MatchRoute;
+                OnPropertyChanged(new PropertyChangedEventArgs(nameof(UseAdaptiveShowAll)));
+                NotifySearchState();
+            }
+        }
+
+        /// <summary>
+        /// Reports whether the current projection has relaxed its predicate.
+        /// </summary>
+        public bool IsAdaptiveShowAll
+        {
+            get
+            {
+                var route = ResolveRoute(out var adaptive);
+                return adaptive && Equals(RouteKey, route);
+            }
+        }
+
+        /// <summary>
+        /// Reports a visible subset independently of the text filter state.
+        /// </summary>
+        public bool HasHiddenRecords => Count < Items.Count;
         public FilteringState FilteringState => context.FilteringState;
         public SearchEntryState SearchEntryState => context.SearchEntryState;
         public bool Busy => committing || context.Busy;
         public bool CanSubmitQuery => !Busy && !IsFiltering && !InputText.IsSemanticallyEmpty()
             && context.ValidationPredicate(InputText);
         public string LastError => lastError;
-        public QueryFilterConfig QueryFilterConfig { get => context.QueryFilterConfig; set => context.QueryFilterConfig = value; }
+        public QueryFilterConfig QueryFilterConfig
+        {
+            get => context.QueryFilterConfig;
+            set
+            {
+                if (context.QueryFilterConfig == value) return;
+                context.QueryFilterConfig = value;
+                if (value == QueryFilterConfig.Filter) context.AcceptQuery(Items.Count);
+            }
+        }
         public TimeSpan InputTextSettlingTime { get => context.InputTextSettlingTime; set => context.InputTextSettlingTime = value; }
         public uint DefaultLimit { get => context.DefaultLimit; set => context.DefaultLimit = value; }
         public Type ContractType => context.ContractType;
@@ -224,9 +266,11 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
         {
             SupersedePendingQuery();
             var previous = context.FilteringState;
-            var state = context.Clear(all);
-            bool terminal = all || context.SearchEntryState == SearchEntryState.Cleared
-                || previous != FilteringState.Ineligible && state == FilteringState.Ineligible;
+            bool emptyEntry = InputText.Length == 0;
+            bool terminal = all || (emptyEntry && previous == FilteringState.Ineligible);
+            var state = context.Clear(terminal);
+            if (!terminal && emptyEntry && previous == FilteringState.Armed && state == FilteringState.Ineligible)
+                context.DemoteToQuery();
             if (terminal)
             {
                 ResetPendingRows();
@@ -251,8 +295,31 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
             return context.FilteringState;
         }
 
-        void IList.Clear() => Clear(all: true);
-        void ICollection<T>.Clear() => Clear(all: true);
+        void IList.Clear() => ClearCollection();
+        void ICollection<T>.Clear() => ClearCollection();
+
+        private void ClearCollection()
+        {
+            // OMC restores its backing list during rollback. Keep the accepted search intact.
+            if (!HasAuthority(StdModelAuthority.Rollback))
+            {
+                Clear(all: true);
+                return;
+            }
+            base.Clear();
+            if (FilterQueryDatabase is { } mirror)
+                using (mirror.RequestAuthority(SQLiteAuthority.FullControl))
+                    mirror.DeleteAll<T>();
+        }
+
+        protected override void InsertItem(int index, T item)
+        {
+            base.InsertItem(index, item);
+            // During rollback OMC restores backing items directly, bypassing normal mirror writes.
+            if (HasAuthority(StdModelAuthority.Rollback) && FilterQueryDatabase is { } mirror)
+                using (mirror.RequestAuthority(SQLiteAuthority.FullControl))
+                    mirror.InsertOrReplace(item);
+        }
 
         /// <summary>
         /// Admits externally materialized records without replacing canonical object identity.
@@ -320,11 +387,11 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
                     if (current != revision) return;
                     bool refreshedRows = RefreshPendingRows();
                     if (!inputChanged && !refreshedRows) return;
-                    if (IsFiltering && !InputText.IsSemanticallyEmpty()) ApplyTextFilter();
+                    if (FilteringState == FilteringState.Active && !InputText.IsSemanticallyEmpty()) ApplyTextFilter();
                     else if (hasAppliedTextFilter)
                         using (RequestAuthority(ModelDataExchangeAuthority.ModelDeferred)) ClearTextMatches(retireLive: inputChanged);
                 });
-                if (inputChanged) InputTextSettled?.Invoke(this, EventArgs.Empty);
+                if (inputChanged && IsFiltering) InputTextSettled?.Invoke(this, EventArgs.Empty);
                 await publication;
             }
             catch (Exception error)
@@ -359,6 +426,11 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
         {
             if (context is not null && !HasAuthority(StdModelAuthority.Rollback)) ReconcileMembership();
             base.OnCollectionChanged(e);
+            if (context is not null)
+            {
+                OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasHiddenRecords)));
+                OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsAdaptiveShowAll)));
+            }
         }
 
         private void ReconcileMembership()
@@ -387,6 +459,8 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
         {
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(Busy)));
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(CanSubmitQuery)));
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasHiddenRecords)));
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsAdaptiveShowAll)));
         }
 
         protected sealed class MarkdownContextProtected : MarkdownContext<T>
@@ -398,13 +472,18 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
             }
             private readonly ObservableQueryFilterCollection<T> owner;
             public override int CanonicalCount => owner.Items.Count;
-            public override int PredicateMatchCount => owner.RouteKey is StdRouteKey.PMatch or StdRouteKey.AND ? owner.Count : 0;
+            public override int PredicateMatchCount => owner.IsAdaptiveShowAll ? 0 :
+                owner.RouteKey is StdRouteKey.QMatch or StdRouteKey.PMatch or StdRouteKey.AND ? owner.Count : 0;
             internal void AcceptQuery(int count)
             {
                 Cancel();
+                if (QueryFilterConfig == QueryFilterConfig.Filter || (QueryFilterConfig == QueryFilterConfig.QueryAndFilter && count > 1))
+                    LinkQueryMirror();
                 FilteringState = count > 1 ? FilteringState.Armed : FilteringState.Ineligible;
                 SearchEntryState = count == 0 ? SearchEntryState.QueryCompleteNoResults : SearchEntryState.QueryCompleteWithResults;
             }
+            internal void DemoteToQuery() => SearchEntryState = SearchEntryState.QueryEmpty;
+
             internal void AcceptClear()
             {
                 Clear(all: true);
@@ -420,14 +499,21 @@ namespace IVSoftware.Portable.SQLiteMarkdown.Collections
             }
             internal void LinkQueryMirror() => base.FilterQueryDatabase = owner.FilterQueryDatabase;
 
+            protected override void RestartIfSemanticInputChanged()
+            {
+                // Query input is committed explicitly. Only filter text needs a settling timer.
+                if (FilteringState != FilteringState.Ineligible) base.RestartIfSemanticInputChanged();
+            }
+
             protected override void OnInputTextChanged()
             {
+                if (FilteringState == FilteringState.Armed && owner.Items.Count == 0) return;
                 var previous = SearchEntryState;
                 base.OnInputTextChanged();
                 // The scalar parser has no retained population of its own. This
                 // concrete source retains that completion posture when only its
                 // input is emptied, so the next Clear follows the existing FSM.
-                if (InputText.Length == 0 && FilteringState == FilteringState.Ineligible
+                if (QueryFilterConfig != QueryFilterConfig.Query && InputText.Length == 0 && FilteringState == FilteringState.Ineligible
                     && (owner.Items.Count != 0 || previous == SearchEntryState.QueryCompleteNoResults))
                     SearchEntryState = owner.Items.Count == 0
                         ? SearchEntryState.QueryCompleteNoResults : SearchEntryState.QueryCompleteWithResults;
